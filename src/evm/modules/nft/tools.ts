@@ -9,7 +9,11 @@ import {
   isSkipTransferConfirmation,
   skipConfirmationParam
 } from "@/utils/transferConfirmation.js"
-import { defaultNetworkParam, requiredNetworkParam } from "../common/types"
+import {
+  defaultNetworkParam,
+  envPrivateKeyParam,
+  requiredNetworkParam
+} from "../common/types"
 
 export function registerNftTools(server: McpServer) {
   // Get NFT (ERC721) information
@@ -79,12 +83,9 @@ export function registerNftTools(server: McpServer) {
     "transfer_nft",
     "Transfer an NFT to an address. By default returns a preview and confirmToken—call confirm_transfer to execute. Set skipConfirmation=true or BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION=true to execute immediately.",
     {
-      privateKey: z
-        .string()
-        .describe(
-          "Private key of the owner's account in hex format (with or without 0x prefix). SECURITY: This is used only for transaction signing and is not stored."
-        )
-        .default(process.env.PRIVATE_KEY ?? ""),
+      privateKey: envPrivateKeyParam(
+        "Private key of the owner's account in hex format (with or without 0x prefix). SECURITY: This is used only for transaction signing and is not stored."
+      ),
       tokenAddress: z
         .string()
         .describe(
@@ -150,12 +151,9 @@ export function registerNftTools(server: McpServer) {
     "transfer_erc1155",
     "Transfer ERC1155 tokens to another address. By default returns a preview and confirmToken—call confirm_transfer to execute. Set skipConfirmation=true or BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION=true to execute immediately.",
     {
-      privateKey: z
-        .string()
-        .describe(
-          "Private key of the token owner account in hex format (with or without 0x prefix). SECURITY: This is used only for transaction signing and is not stored."
-        )
-        .default(process.env.PRIVATE_KEY ?? ""),
+      privateKey: envPrivateKeyParam(
+        "Private key of the token owner account in hex format (with or without 0x prefix). SECURITY: This is used only for transaction signing and is not stored."
+      ),
       tokenAddress: z
         .string()
         .describe(

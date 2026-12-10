@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import {
   defaultNetworkParam,
+  envPrivateKeyParam,
   requiredNetworkParam
 } from "@/evm/modules/common/types.js"
 import type { WriteContractInput } from "@/evm/services/contracts.js"
@@ -152,12 +153,9 @@ export function registerContractTools(server: McpServer) {
           ])
         )
         .describe("The arguments to pass to the function"),
-      privateKey: z
-        .string()
-        .describe(
-          "Private key of the sending account. Used only for transaction signing."
-        )
-        .default(process.env.PRIVATE_KEY ?? ""),
+      privateKey: envPrivateKeyParam(
+        "Private key of the sending account. Used only for transaction signing."
+      ),
       network: requiredNetworkParam,
       skipConfirmation: skipConfirmationParam
     },
