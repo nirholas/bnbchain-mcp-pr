@@ -166,9 +166,9 @@ describe("DappBay HTTP contract", () => {
       ["search_dapps", { page: 51 }],
       ["get_dapp", { idOrUniqName: "x".repeat(256) }]
     ] as const) {
-      await expect(
-        client.callTool({ name, arguments: args })
-      ).rejects.toMatchObject({ code: -32602 })
+      const result = await client.callTool({ name, arguments: args })
+      expect(result.isError).toBe(true)
+      expect(text(result)).toContain("MCP error -32602: Input validation error")
     }
     expect(requests.length).toBe(count)
   })

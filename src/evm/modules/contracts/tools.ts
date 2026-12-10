@@ -54,7 +54,7 @@ export function registerContractTools(server: McpServer) {
         .string()
         .describe("The address of the smart contract to interact with"),
       abi: z
-        .array(z.record(z.unknown()))
+        .array(z.record(z.string(), z.unknown()))
         .describe("The ABI of the smart contract function, as a JSON array"),
       functionName: z
         .string()
@@ -67,7 +67,7 @@ export function registerContractTools(server: McpServer) {
             z.boolean(),
             z.null(),
             z.array(z.unknown()),
-            z.record(z.unknown())
+            z.record(z.string(), z.unknown())
           ])
         )
         .optional()
@@ -135,7 +135,7 @@ export function registerContractTools(server: McpServer) {
         .string()
         .describe("The address of the smart contract to interact with"),
       abi: z
-        .array(z.record(z.unknown()))
+        .array(z.record(z.string(), z.unknown()))
         .describe("The ABI of the smart contract function, as a JSON array"),
       functionName: z
         .string()
@@ -148,7 +148,7 @@ export function registerContractTools(server: McpServer) {
             z.boolean(),
             z.null(),
             z.array(z.unknown()),
-            z.record(z.unknown())
+            z.record(z.string(), z.unknown())
           ])
         )
         .describe("The arguments to pass to the function"),

@@ -20,6 +20,32 @@ describe("EVM Contracts Test", async () => {
     expect((props?.args as Record<string, unknown>)?.items).toBeDefined()
   })
 
+  for (const toolName of ["read_contract", "write_contract"]) {
+    it(`${toolName} accepts ABI entries and object arguments without a validation error`, async () => {
+      const res = await client.callTool({
+        name: toolName,
+        arguments: {
+          contractAddress: WBNB_ADDRESS,
+          abi: [
+            {
+              type: "function",
+              name: "balanceOf",
+              stateMutability: "view",
+              inputs: [{ name: "owner", type: "address" }],
+              outputs: [{ name: "", type: "uint256" }]
+            }
+          ],
+          functionName: "balanceOf",
+          args: [{ owner: WBNB_ADDRESS }, ["nested"], "plain", 1, true, null],
+          network: "not-a-supported-network",
+          privateKey: `0x${"11".repeat(32)}`
+        }
+      })
+      const text = JSON.stringify(res.content)
+      expect(text).not.toMatch(/Input validation error|Invalid arguments/i)
+    })
+  }
+
   it("write_contract schema is OpenAI-compatible (abi and args have items)", async () => {
     const { tools } = await client.listTools()
     const tool = tools.find((t) => t.name === "write_contract")
