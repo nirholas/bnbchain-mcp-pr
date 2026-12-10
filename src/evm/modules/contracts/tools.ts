@@ -157,7 +157,7 @@ export function registerContractTools(server: McpServer) {
         .describe(
           "Private key of the sending account. Used only for transaction signing."
         )
-        .default(process.env.PRIVATE_KEY as string),
+        .default(process.env.PRIVATE_KEY ?? ""),
       network: requiredNetworkParam,
       skipConfirmation: skipConfirmationParam
     },
