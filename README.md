@@ -25,6 +25,27 @@ The project is organized into several core modules:
 - **Greenfield**: Support file management operations on Greenfield network including, uploading, downloading, and managing files and buckets
 - Additional features coming soon (Greenfield, Swap, Bridge, etc.)
 - **Agents (ERC-8004)**: Register and resolve on-chain AI agent identities (ERC-8004 Trustless Agents) on BSC and BSC Testnet
+- **DappBay**: Read-only access to [DappBay](https://dappbay.bnbchain.org), the official BNB Chain dApp registry: check whether a website belongs to a listed dApp, look up official profiles, search and rank dApps
+
+## Important Notes
+
+**We do not recommend deploying this MCP Server on the public internet.** (1) The SSE endpoint has **no authentication**—anyone who can reach it can use the server. (2) There is **no centralized service** that custodies private keys or funds; keys and signing are the responsibility of the client. If you still need to deploy it publicly, add an **authentication layer** in front (e.g. API keys, JWT, or a reverse proxy with auth), or deploy a **keyless version** that only exposes read-only or non-sensitive tools.
+
+**Credentials:** Prefer setting `PRIVATE_KEY` in the MCP server environment. Do not pass the private key in tool parameters when avoidable, as it may be stored in conversation history, client logs, or request logs and lead to exposure.
+
+## Transfer and payment confirmation
+
+Transfer and payment tools (e.g. `transfer_native_token`, `transfer_erc20`, `approve_token_spending`, `transfer_nft`, `transfer_erc1155`, `gnfd_deposit_to_payment`, `gnfd_withdraw_from_payment`, `gnfd_create_payment_account`) use a **preview-then-confirm** flow by default so that no funds move until the user explicitly confirms.
+
+- **Default behavior:** Calling a transfer or payment tool returns a **preview** (recipient, amount, network, etc.) and a short-lived **confirmToken**. No transaction is sent. To execute, call the **`confirm_transfer`** tool with that `confirmToken` and your `privateKey`. The token expires after 5 minutes.
+- **Skipping confirmation (per call):** Pass **`skipConfirmation: true`** in the tool arguments when the caller has already confirmed or when running in an automated script. The tool will then execute immediately and return the transaction result.
+- **Skipping confirmation (server-wide):** Set the environment variable **`BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION=true`** so that all transfer/payment tools execute immediately without returning a preview. Use this for headless or scripted environments where you do not need a confirmation step.
+
+Example flow with confirmation:
+
+1. Call `transfer_native_token` with `toAddress`, `amount`, `network` (and optionally `privateKey`). Do **not** set `skipConfirmation`.
+2. The server returns `{ preview: { toAddress, amount, network }, confirmToken: "...", message: "..." }`.
+3. Review the preview, then call `confirm_transfer` with `confirmToken` and `privateKey` to execute the transfer.
 
 ## Integration with Cursor
 
@@ -44,12 +65,16 @@ Default mode
       "command": "npx",
       "args": ["-y", "@bnb-chain/mcp@latest"],
       "env": {
-        "PRIVATE_KEY": "your_private_key_here. (optional)"
+        "PRIVATE_KEY": "your_private_key_here. (optional)",
+        "BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION": "false"
       }
     }
   }
 }
 ```
+
+- **PRIVATE_KEY**: Optional. Prefer setting here instead of passing in tool parameters.
+- **BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION**: Optional. Set to `"true"` to make all transfer/payment tools execute immediately (no preview step). Default `"false"` uses the preview-then-confirm flow.
 
 SSE mode
 
@@ -60,7 +85,8 @@ SSE mode
       "command": "npx",
       "args": ["-y", "@bnb-chain/mcp@latest", "--sse"],
       "env": {
-        "PRIVATE_KEY": "your_private_key_here. (optional)"
+        "PRIVATE_KEY": "your_private_key_here. (optional)",
+        "BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION": "false"
       }
     }
   }
@@ -83,12 +109,15 @@ To connect to the MCP server from Claude Desktop:
       "command": "npx",
       "args": ["-y", "@bnb-chain/mcp@latest"],
       "env": {
-        "PRIVATE_KEY": "your_private_key_here"
+        "PRIVATE_KEY": "your_private_key_here",
+        "BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION": "false"
       }
     }
   }
 }
 ```
+
+Optional env: `BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION=true` to execute transfers immediately without preview/confirm.
 
 5. Save the file and restart Claude Desktop
 
@@ -259,11 +288,51 @@ Register and resolve AI agents on the [ERC-8004](https://eips.ethereum.org/EIPS/
 | gnfd_create_payment           | Create a new payment account                        |
 | gnfd_get_payment_balance      | Get payment account balance                         |
 
+### DappBay tools
+
+Read-only tools backed by [DappBay](https://dappbay.bnbchain.org), the official dApp registry maintained by BNB Chain. No API key or private key is needed. Every successful response carries `meta.source` and `meta.coverage`: listed dApps and websites are verified by DappBay, but the registry is not exhaustive, so "not listed" never means "unofficial" or "unsafe". Contract addresses are not exposed.
+
+| Name | Description |
+| --- | --- |
+| `resolve_dapp` | Check whether a website belongs to a listed dApp (`listed`, `red_alarm`, `not_in_listed_records`, `not_listed`) |
+| `get_dapp` | Get a dApp's official profile: website, socials, category, chains, Red Alarm status and weekly metrics |
+| `search_dapps` | Search listed dApps by name or slug keyword, category or chain |
+| `top_dapps` | Rank dApps by users, TVL or transactions over a daily, weekly or monthly window |
+
+`resolve_dapp` statuses:
+
+- `listed`: the domain matches a listed dApp. A `warning` is added when the dApp is inactive, because its domain may have changed owner.
+- `red_alarm`: the domain matches a dApp flagged by BNB Chain Red Alarm; `red_alarm.reason` explains why.
+- `not_in_listed_records`: the domain is not listed but looks similar to the dApps in `similar_listed`. It may be a phishing site or a domain DappBay has not recorded yet.
+- `not_listed`: no record. This is not a judgment either way.
+
+Red Alarm fields: `risk_level` is the lowercase stored level (`no_risk`, `some`, `unknown`, `low`, `medium`, `high`, or `null`); `reason` is the human-readable explanation; `marked_at` is when it was flagged. For example, `RISK_LEVEL_MEDIUM` becomes `medium`. These values preserve the stored enum, not the website display-label mapping.
+
+Freshness fields: `profile_updated_at` is when the dApp listing was last edited; `metrics_as_of` is the date of the users/TVL/transactions statistics.
+
+Inputs and pagination:
+
+- `resolve_dapp`: `url` is required, trimmed, 1-2048 characters. Use HTTP/HTTPS or a bare domain; other schemes and contract addresses are rejected by the API.
+- `get_dapp`: `idOrUniqName` is a required string of 1-255 characters. Numeric strings are IDs; other strings are slugs. A missing record returns `data: null` and `meta.empty: true`.
+- `search_dapps`: optional `q` (trimmed, up to 100 characters; matches name or slug), `category`, `chain`, `page` (1-50, default 1), and `pageSize` (1-20, default 10). `meta.pagination` contains `page`, `page_size`, `total_count`, and `has_more`; continue only while `has_more` is true. Archives are excluded before pagination. An out-of-range result page is distinguished from an unlisted project.
+- `top_dapps`: required `metric` (`users`, `tvl`, `txns`); optional `granularity` (`daily`, `weekly`, `monthly`, default `weekly`), `category`, `chain`, and `pageSize` (1-20, default 10). Values, `metrics.chain`, and `metrics_as_of` come from the same selected statistics row, including when no chain filter is provided; values are not a cross-chain sum.
+- Categories use the same canonical values for inputs and outputs: `DeFi`, `Games`, `NFTs`, `Social`, `AI`, `DePIN`, `Infra-and-Tools`, `RWA`, `Other` (unrecognized stored categories are returned as `null`). Chain filters are `bsc`, `opbnb`, `greenfield`.
+
+Successful results are JSON text containing `{ data, meta }`. Schema validation failures use the MCP `-32602` protocol error; upstream HTTP/network failures return `isError: true` with readable text. The 8-second HTTP deadline covers the response body as well as headers. The response-level `meta.metrics_as_of` is the newest timestamp among returned items; use each item's timestamp for its own metrics.
+
+Set `DAPPBAY_API_BASE` to point the tools at another DappBay API (defaults to `https://dappbay.bnbchain.org/api/v1`).
+
 ## Supported Networks
 
 Supports BSC, opBNB, Greenfield, Ethereum, and other major EVM-compatible networks. For more details, see [`src/evm/chains.ts`](src/evm/chains.ts).
 
 **ERC-8004 agent registration** is available on chains where the official registry is deployed: BSC (56), BSC Testnet (97), Ethereum (1), Sepolia (11155111), Base (8453), Base Sepolia (84532), Polygon (137), Polygon Amoy (80002), Arbitrum (42161), Arbitrum Sepolia (421614). Private key is used only to sign the registration or update transaction and is not stored or logged.
+
+## Publishing
+
+Run the **Release and Publish** GitHub Actions workflow manually on `main`. Semantic-release determines the next version from commit messages, then publishes the npm package and GitHub release.
+
+The `@bnb-chain/mcp` package must have an npm trusted publisher configured for GitHub Actions: organization `bnb-chain`, repository `bnbchain-mcp`, workflow filename `release.yml`, no environment name, and direct `npm publish` allowed. The workflow uses OIDC with `id-token: write`; no `NPM_TOKEN` is required. Keep `package.json`'s `repository.url` aligned with this repository. See the [npm trusted publishing documentation](https://docs.npmjs.com/trusted-publishers/).
 
 ## Contributing
 

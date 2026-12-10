@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 
 import { networkSchema } from "../common/types.js"
@@ -16,7 +16,7 @@ export function registerContractPrompts(server: McpServer) {
         .describe("The contract ABI as a JSON string"),
       network: networkSchema
     },
-    ({ contractAddress, abiJson, network = "bsc" }) => ({
+    ({ contractAddress, abiJson, network = "bsc-testnet" }) => ({
       messages: [
         {
           role: "user",

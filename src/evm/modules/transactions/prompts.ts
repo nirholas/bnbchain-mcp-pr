@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 
 import { networkSchema } from "../common/types.js"
@@ -12,7 +12,7 @@ export function registerTransactionPrompts(server: McpServer) {
       txHash: z.string().describe("Transaction hash to analyze"),
       network: networkSchema
     },
-    ({ txHash, network = "bsc" }) => ({
+    ({ txHash, network = "bsc-testnet" }) => ({
       messages: [
         {
           role: "user",

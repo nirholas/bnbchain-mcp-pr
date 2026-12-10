@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 
 import { networkSchema } from "../common/types.js"
@@ -12,7 +12,7 @@ export function registerWaletPrompts(server: McpServer) {
       address: z.string().describe("Ethereum address to analyze"),
       network: networkSchema
     },
-    ({ address, network = "bsc" }) => ({
+    ({ address, network = "bsc-testnet" }) => ({
       messages: [
         {
           role: "user",

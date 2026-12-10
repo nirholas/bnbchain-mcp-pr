@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 
 import { networkSchema } from "../common/types.js"
@@ -16,7 +16,7 @@ export function registerAgentsPrompts(server: McpServer) {
         ),
       network: networkSchema
     },
-    ({ mcpEndpoint, network = "bsc" }) => ({
+    ({ mcpEndpoint, network = "bsc-testnet" }) => ({
       messages: [
         {
           role: "user",
